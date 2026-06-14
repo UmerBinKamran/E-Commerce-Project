@@ -1,0 +1,455 @@
+# ShopHub Testing Guide
+
+## Before You Start
+
+1. MongoDB Atlas is configured with your connection string in `/backend/.env`
+2. Backend server is running: `npm start` in `/backend` directory
+3. Frontend is accessible at `http://localhost:5000`
+
+## Testing Checklist
+
+### 1. Database Seeding ✓
+
+**What it does**: Populates MongoDB with 6 sample products
+
+**How to test**:
+```bash
+# In your browser, visit:
+http://localhost:5000/api/seed
+
+# Or via curl:
+curl -X POST http://localhost:5000/api/seed
+```
+
+**Expected Result**: 
+- JSON response: `{"message":"Database seeded successfully","productsAdded":6}`
+- Check MongoDB Atlas - should see products in collections
+
+**Troubleshooting**:
+- If it says "Database already seeded", products are already there
+- Check backend terminal for any error messages
+- Verify MongoDB connection string in `.env`
+
+---
+
+### 2. User Registration ✓
+
+**What it does**: Creates new user account with validation
+
+**How to test**:
+1. Click "Login" in navigation
+2. Click "Sign up" link
+3. Fill in form:
+   - Username: `testuser123`
+   - Email: `test@example.com`
+   - Password: `password123`
+   - Confirm Password: `password123`
+4. Click "Create Account"
+
+**Expected Results**:
+- Success message appears
+- User is logged in
+- Account link shows username
+- Redirects to home page
+
+**Test Cases**:
+- ❌ Missing fields → Shows "All fields are required"
+- ❌ Password mismatch → Shows "Passwords do not match"
+- ❌ Password < 6 chars → Shows "Password must be at least 6 characters"
+- ❌ Duplicate email → Shows "Email or username already exists"
+
+---
+
+### 3. User Login ✓
+
+**What it does**: Authenticates user and creates session
+
+**How to test**:
+1. If logged in, logout first
+2. Click "Login" in navigation
+3. Enter credentials:
+   - Email: `test@example.com`
+   - Password: `password123`
+4. Click "Login"
+
+**Expected Results**:
+- Success message appears
+- Account link shows username
+- Redirects to home page
+- Session is created in browser cookies
+
+**Test Cases**:
+- ❌ Wrong email → Shows "Invalid email or password"
+- ❌ Wrong password → Shows "Invalid email or password"
+- ❌ Empty fields → Shows "Email and password are required"
+
+---
+
+### 4. Browse Products ✓
+
+**What it does**: Displays all products from database
+
+**How to test**:
+1. Click "Home" or "Browse Products" button
+2. Click "View Products" or navigate to product listing
+
+**Expected Results**:
+- 6 sample products display in grid
+- Each product shows:
+  - Emoji icon by category
+  - Product name
+  - Price
+  - Category
+  - Description (truncated)
+  - "View" and "Add to Cart" buttons
+
+**Responsive Test**:
+- Desktop: 4-5 columns
+- Tablet: 2-3 columns
+- Mobile: 1-2 columns
+
+---
+
+### 5. Product Details ✓
+
+**What it does**: Shows detailed product information
+
+**How to test**:
+1. From product listing, click "View" on any product
+2. View the product details page
+
+**Expected Results**:
+- Large product emoji/image
+- Full product name and description
+- Price clearly displayed
+- Stock information (e.g., "In Stock (50 available)")
+- Quantity selector (1-50)
+- "Add to Cart" button
+- "Back" button returns to listing
+
+**Test Cases**:
+- Try quantity = 0 → Button should work with value 1
+- Try quantity > stock → Button limits to max stock
+- Click "View" on out-of-stock item → Button disabled
+- Click "Add to Cart" → Item(s) added, cart count increases
+
+---
+
+### 6. Shopping Cart ✓
+
+**What it does**: Manages products user wants to purchase
+
+**How to test**:
+1. From product listing, click "Add to Cart" multiple times
+2. Check cart count in navigation (should increase)
+3. Click "Cart [X]" in navigation
+
+**Expected Results**:
+- Cart page shows all added items
+- Each item displays:
+  - Product name
+  - Price
+  - Remove button
+- Summary shows:
+  - Subtotal
+  - Shipping (Free)
+  - Total price
+- "Proceed to Checkout" button available
+
+**Test Cases**:
+- Add same item 3 times → Shows 3 separate items in cart
+- Click "Remove" → Item removed, count decreases
+- Cart persists after refresh (localStorage)
+- Empty cart shows message and "Continue Shopping" link
+
+---
+
+### 7. Checkout & Order Creation ✓
+
+**What it does**: Processes order and stores in database
+
+**How to test**:
+1. Add items to cart
+2. Click "Proceed to Checkout"
+3. Fill shipping form:
+   - Street: `123 Main Street`
+   - City: `New York`
+   - State: `NY`
+   - Zip Code: `10001`
+   - Country: `USA`
+4. Click "Place Order"
+
+**Expected Results**:
+- Success message shows
+- Order is created in database
+- Cart is cleared
+- Redirects to home page
+- Cart count resets to 0
+
+**Must be Logged In**:
+- If not logged in, checkout should redirect to login
+- After login, return to cart/checkout
+
+**Test Cases**:
+- ❌ Empty cart → Shows error
+- ❌ Missing shipping field → Shows error for that field
+- ✅ All fields filled → Order created successfully
+
+---
+
+### 8. Order History ✓
+
+**What it does**: Displays user's placed orders
+
+**How to test**:
+1. Must be logged in
+2. In navigation, look for Orders option (or create sample order)
+3. Access orders page
+
+**Expected Results** (if you placed orders):
+- Shows list of all user's orders
+- Each order displays:
+  - Order ID
+  - Date placed
+  - Status (pending/completed/cancelled)
+  - Items purchased (name, price, quantity)
+  - Total amount
+
+**Test Cases**:
+- No orders yet → Shows "You haven't placed any orders yet"
+- After placing order → Order appears in list
+- Order details match what was ordered
+
+---
+
+### 9. Authentication Persistence ✓
+
+**What it does**: Maintains login across page refreshes
+
+**How to test**:
+1. Login with test account
+2. Refresh the page
+3. Check if still logged in
+
+**Expected Results**:
+- Account link shows username
+- User stays logged in
+- Session is maintained
+- No need to login again
+
+**Session Cookie**:
+- Browser DevTools → Application → Cookies
+- Should see `connect.sid` cookie
+- Cookie is httpOnly (secure)
+
+---
+
+### 10. Logout ✓
+
+**What it does**: Destroys user session
+
+**How to test**:
+1. Login first
+2. Click on account name in navigation
+3. Select "Logout"
+
+**Expected Results**:
+- Success message shows
+- Account link changes to "Login"
+- Session is destroyed
+- Redirects to home page
+- Cannot access user-only features (orders, checkout)
+
+---
+
+## Manual API Testing (curl)
+
+### Test Registration
+```bash
+curl -X POST http://localhost:5000/api/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{
+    "username": "curl_user",
+    "email": "curl@test.com",
+    "password": "password123",
+    "confirmPassword": "password123"
+  }'
+```
+
+### Test Login
+```bash
+curl -X POST http://localhost:5000/api/auth/login \
+  -H "Content-Type: application/json" \
+  -c cookies.txt \
+  -d '{
+    "email": "test@example.com",
+    "password": "password123"
+  }'
+```
+
+### Get All Products
+```bash
+curl http://localhost:5000/api/products
+```
+
+### Get Single Product
+```bash
+curl http://localhost:5000/api/products/{PRODUCT_ID}
+```
+
+### Create Order (requires session)
+```bash
+curl -X POST http://localhost:5000/api/orders \
+  -H "Content-Type: application/json" \
+  -b cookies.txt \
+  -d '{
+    "items": [
+      {
+        "productId": "PRODUCT_ID",
+        "name": "Product Name",
+        "price": 99.99,
+        "quantity": 1
+      }
+    ],
+    "totalAmount": 99.99,
+    "shippingAddress": {
+      "street": "123 Main St",
+      "city": "New York",
+      "state": "NY",
+      "zipCode": "10001",
+      "country": "USA"
+    }
+  }'
+```
+
+---
+
+## MongoDB Testing
+
+### Check Collections in MongoDB Atlas
+
+1. Go to MongoDB Atlas dashboard
+2. Select your cluster
+3. Click "Collections"
+4. View data in:
+   - `users` collection - registered users
+   - `products` collection - product catalog
+   - `orders` collection - placed orders
+   - `sessions` collection - active sessions
+
+### Sample Queries in MongoDB
+
+```javascript
+// Find all users
+db.users.find()
+
+// Find all products
+db.products.find()
+
+// Find all orders for a user
+db.orders.find({ userId: ObjectId("...") })
+
+// Count total orders
+db.orders.countDocuments()
+```
+
+---
+
+## Browser Console Testing
+
+Open Developer Tools (F12) and check:
+
+### Check for Errors
+```javascript
+// In Console tab
+// Should see messages like:
+// "[v0] ..." for debug logs
+// No errors or warnings
+```
+
+### Inspect Cart Data
+```javascript
+// In Console tab
+localStorage.getItem('shopHub_cart')
+// Shows array of products currently in cart
+```
+
+### Inspect Session
+```javascript
+// In Application tab → Cookies
+// Look for "connect.sid" cookie
+```
+
+### API Calls
+```javascript
+// In Network tab
+// Check all /api/* requests
+// Should see 200 status codes for success
+```
+
+---
+
+## Performance Testing
+
+### Measure Page Load
+1. Open DevTools (F12)
+2. Go to Performance tab
+3. Click record
+4. Reload page
+5. Stop recording
+6. Check metrics:
+   - FCP (First Contentful Paint)
+   - LCP (Largest Contentful Paint)
+   - CLS (Cumulative Layout Shift)
+
+### Check Bundle Size
+- No frontend frameworks = small bundle
+- All assets should load quickly
+- CSS: ~20KB
+- JS: ~30KB total
+
+---
+
+## Common Issues to Check
+
+| Issue | Solution |
+|-------|----------|
+| "Not authenticated" error | Login first, check session cookie |
+| Products not showing | Run /api/seed, check MongoDB connection |
+| CORS error | Verify backend running on 5000 |
+| Cart empty after refresh | Check localStorage enabled in browser |
+| Session lost | Check httpOnly cookie settings |
+| Payment/Order fails | Verify all shipping fields filled |
+
+---
+
+## Success Criteria Checklist
+
+- [ ] Database seeded successfully
+- [ ] User registration works
+- [ ] User login works
+- [ ] Products display correctly
+- [ ] Product details page works
+- [ ] Add to cart works
+- [ ] Cart persists across pages
+- [ ] Checkout form validates
+- [ ] Order created successfully
+- [ ] User can view order history
+- [ ] Logout works
+- [ ] No console errors
+- [ ] Responsive on mobile
+- [ ] Session persists after refresh
+
+---
+
+## Next Steps After Testing
+
+If everything passes:
+1. Deploy backend to hosting (Hercel, Vercel, Railway, etc.)
+2. Update backend URL in frontend API client
+3. Deploy frontend to static hosting or same server
+4. Test end-to-end on production
+5. Set up SSL/HTTPS
+6. Monitor error logs
+
+Congratulations! Your e-commerce site is ready! 🎉

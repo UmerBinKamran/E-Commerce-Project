@@ -1,0 +1,61 @@
+// Authentication Module
+const auth = (() => {
+  let currentUser = null;
+
+  const init = async () => {
+    try {
+      currentUser = await api.getCurrentUser();
+      updateNavigation();
+    } catch (error) {
+      currentUser = null;
+      updateNavigation();
+    }
+  };
+
+  const isLoggedIn = () => {
+    return currentUser !== null;
+  };
+
+  const getUser = () => {
+    return currentUser;
+  };
+
+  const logout = async () => {
+    try {
+      await api.logout();
+      currentUser = null;
+      updateNavigation();
+      showMessage('Logged out successfully', 'success');
+      router.navigate('home');
+    } catch (error) {
+      showMessage(error.message, 'error');
+    }
+  };
+
+  const updateNavigation = () => {
+    const accountLink = document.getElementById('accountLink');
+    if (!accountLink) return;
+
+    if (isLoggedIn()) {
+      accountLink.textContent = `${currentUser.username} (Logout)`;
+      accountLink.addEventListener('click', (e) => {
+        e.preventDefault();
+        logout();
+      });
+    } else {
+      accountLink.textContent = 'Login';
+      accountLink.addEventListener('click', (e) => {
+        e.preventDefault();
+        router.navigate('login');
+      });
+    }
+  };
+
+  return {
+    init,
+    isLoggedIn,
+    getUser,
+    logout,
+    updateNavigation,
+  };
+})();

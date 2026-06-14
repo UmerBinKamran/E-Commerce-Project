@@ -1,0 +1,554 @@
+// Router Module
+const router = (() => {
+  const appDiv = document.getElementById('app');
+
+  const renderPage = (page, data = {}) => {
+    appDiv.innerHTML = '';
+
+    switch (page) {
+      case 'home':
+        renderHome();
+        break;
+      case 'products':
+        renderProducts();
+        break;
+      case 'product-details':
+        renderProductDetails(data.productId);
+        break;
+      case 'login':
+        renderLoginPage();
+        break;
+      case 'register':
+        renderRegisterPage();
+        break;
+      case 'cart':
+        renderCartPage();
+        break;
+      case 'checkout':
+        renderCheckoutPage();
+        break;
+      case 'orders':
+        renderOrdersPage();
+        break;
+      default:
+        renderHome();
+    }
+  };
+
+  const renderHome = () => {
+    appDiv.innerHTML = `
+      <div class="container">
+        <h2>Welcome to ShopHub</h2>
+        <p style="margin-bottom: 24px; color: var(--text-light);">
+          Browse our amazing collection of products and find exactly what you need.
+        </p>
+        <button id="browseBtn" class="btn-submit" style="max-width: 150px;">
+          Browse Products
+        </button>
+      </div>
+    `;
+
+    document.getElementById('browseBtn').addEventListener('click', () => {
+      router.navigate('products');
+    });
+  };
+
+  const renderProducts = async () => {
+    appDiv.innerHTML = '<div class="loading-container"><div class="loading"></div></div>';
+
+    try {
+      const products = await api.getProducts();
+      
+      let html = '<div class="container"><h2>Our Products</h2><div class="products-container">';
+      
+      products.forEach((product) => {
+        const emoji = getProductEmoji(product.category);
+        html += `
+          <div class="product-card">
+            <div class="product-image">${emoji}</div>
+            <div class="product-info">
+              <div class="product-name">${escapeHtml(product.name)}</div>
+              <div class="product-price">$${product.price.toFixed(2)}</div>
+              <div class="product-category">${product.category}</div>
+              <div class="product-description" style="height: 60px; overflow: hidden;">
+                ${escapeHtml(product.description)}
+              </div>
+              <div class="product-footer">
+                <button class="btn-view" data-product-id="${product._id}">View</button>
+                <button class="btn-add-cart" data-product-id="${product._id}">Add to Cart</button>
+              </div>
+            </div>
+          </div>
+        `;
+      });
+
+      html += '</div></div>';
+      appDiv.innerHTML = html;
+
+      // Add event listeners
+      document.querySelectorAll('.btn-view').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          router.navigate('product-details', { productId: btn.dataset.productId });
+        });
+      });
+
+      document.querySelectorAll('.btn-add-cart').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const productId = btn.dataset.productId;
+          const product = products.find((p) => p._id === productId);
+          if (product.stock > 0) {
+            cart.addProduct(product);
+            showMessage('Added to cart!', 'success');
+          } else {
+            showMessage('Product is out of stock', 'error');
+          }
+        });
+      });
+    } catch (error) {
+      appDiv.innerHTML = `
+        <div class="container">
+          <div class="message error">Error loading products: ${error.message}</div>
+        </div>
+      `;
+    }
+  };
+
+  const renderProductDetails = async (productId) => {
+    appDiv.innerHTML = '<div class="loading-container"><div class="loading"></div></div>';
+
+    try {
+      const product = await api.getProduct(productId);
+      const emoji = getProductEmoji(product.category);
+      
+      const html = `
+        <div class="container">
+          <button class="btn-back" id="backBtn">← Back</button>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 32px; align-items: start;">
+            <div>
+              <div class="product-details-image">${emoji}</div>
+            </div>
+            <div class="product-details">
+              <div class="product-details-info">
+                <h2>${escapeHtml(product.name)}</h2>
+                <div class="product-details-price">$${product.price.toFixed(2)}</div>
+                <div class="product-details-stock ${product.stock > 0 ? 'in-stock' : 'out-of-stock'}">
+                  ${product.stock > 0 ? `In Stock (${product.stock} available)` : 'Out of Stock'}
+                </div>
+                <p style="margin-bottom: 24px; color: var(--text-light);">${escapeHtml(product.description)}</p>
+                
+                <div class="quantity-selector">
+                  <label for="quantity">Quantity:</label>
+                  <input type="number" id="quantity" min="1" max="${product.stock}" value="1">
+                </div>
+                
+                <button id="addToCartBtn" class="btn-add-to-cart" ${product.stock === 0 ? 'disabled' : ''}>
+                  Add to Cart
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      appDiv.innerHTML = html;
+
+      document.getElementById('backBtn').addEventListener('click', () => {
+        router.navigate('products');
+      });
+
+      document.getElementById('addToCartBtn').addEventListener('click', () => {
+        const quantity = parseInt(document.getElementById('quantity').value);
+        if (quantity > 0 && quantity <= product.stock) {
+          for (let i = 0; i < quantity; i++) {
+            cart.addProduct(product);
+          }
+          showMessage(`Added ${quantity} item(s) to cart!`, 'success');
+        }
+      });
+    } catch (error) {
+      appDiv.innerHTML = `
+        <div class="container">
+          <button class="btn-back" id="backBtn">← Back</button>
+          <div class="message error">Error loading product: ${error.message}</div>
+        </div>
+      `;
+
+      document.getElementById('backBtn').addEventListener('click', () => {
+        router.navigate('products');
+      });
+    }
+  };
+
+  const renderLoginPage = () => {
+    const html = `
+      <div class="container">
+        <div class="form-container">
+          <h2 style="text-align: center; margin-bottom: 24px;">Login</h2>
+          <form id="loginForm">
+            <div class="form-group">
+              <label for="loginEmail">Email:</label>
+              <input type="email" id="loginEmail" name="email" required>
+            </div>
+            <div class="form-group">
+              <label for="loginPassword">Password:</label>
+              <input type="password" id="loginPassword" name="password" required>
+            </div>
+            <button type="submit" class="btn-submit">Login</button>
+            <div class="form-link">
+              Don't have an account? <a id="registerLink" href="#">Sign up</a>
+            </div>
+          </form>
+          <div id="loginMessage"></div>
+        </div>
+      </div>
+    `;
+
+    appDiv.innerHTML = html;
+
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('loginEmail').value;
+      const password = document.getElementById('loginPassword').value;
+
+      try {
+        await api.login(email, password);
+        showMessage('Login successful!', 'success');
+        setTimeout(() => router.navigate('home'), 1000);
+      } catch (error) {
+        showMessage(error.message, 'error');
+      }
+    });
+
+    document.getElementById('registerLink').addEventListener('click', (e) => {
+      e.preventDefault();
+      router.navigate('register');
+    });
+  };
+
+  const renderRegisterPage = () => {
+    const html = `
+      <div class="container">
+        <div class="form-container">
+          <h2 style="text-align: center; margin-bottom: 24px;">Create Account</h2>
+          <form id="registerForm">
+            <div class="form-group">
+              <label for="regUsername">Username:</label>
+              <input type="text" id="regUsername" name="username" required>
+            </div>
+            <div class="form-group">
+              <label for="regEmail">Email:</label>
+              <input type="email" id="regEmail" name="email" required>
+            </div>
+            <div class="form-group">
+              <label for="regPassword">Password:</label>
+              <input type="password" id="regPassword" name="password" required>
+            </div>
+            <div class="form-group">
+              <label for="regConfirmPassword">Confirm Password:</label>
+              <input type="password" id="regConfirmPassword" name="confirmPassword" required>
+            </div>
+            <button type="submit" class="btn-submit">Create Account</button>
+            <div class="form-link">
+              Already have an account? <a id="loginLink" href="#">Login</a>
+            </div>
+          </form>
+          <div id="registerMessage"></div>
+        </div>
+      </div>
+    `;
+
+    appDiv.innerHTML = html;
+
+    document.getElementById('registerForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const username = document.getElementById('regUsername').value;
+      const email = document.getElementById('regEmail').value;
+      const password = document.getElementById('regPassword').value;
+      const confirmPassword = document.getElementById('regConfirmPassword').value;
+
+      try {
+        await api.register(username, email, password, confirmPassword);
+        showMessage('Account created! Redirecting to home...', 'success');
+        setTimeout(() => router.navigate('home'), 1000);
+      } catch (error) {
+        showMessage(error.message, 'error');
+      }
+    });
+
+    document.getElementById('loginLink').addEventListener('click', (e) => {
+      e.preventDefault();
+      router.navigate('login');
+    });
+  };
+
+  const renderCartPage = () => {
+    const cartItems = cart.getItems();
+    const total = cart.getTotal();
+
+    let html = '<div class="container"><h2>Shopping Cart</h2>';
+
+    if (cartItems.length === 0) {
+      html += '<div class="empty-message">Your cart is empty. <a href="#" id="continueShoppingLink">Continue shopping</a></div>';
+    } else {
+      html += '<div class="cart-container"><div class="cart-items">';
+
+      cartItems.forEach((item, index) => {
+        html += `
+          <div class="cart-item">
+            <div class="cart-item-info">
+              <div class="cart-item-name">${escapeHtml(item.name)}</div>
+              <div class="cart-item-price">$${item.price.toFixed(2)}</div>
+            </div>
+            <div class="cart-item-quantity">
+              <input type="number" class="qty-input" data-index="${index}" min="1" value="1">
+            </div>
+            <div class="cart-item-total">$${item.price.toFixed(2)}</div>
+            <button class="btn-remove" data-index="${index}">Remove</button>
+          </div>
+        `;
+      });
+
+      html += '</div>';
+      html += `
+        <div class="cart-summary">
+          <div class="summary-row">
+            <span>Subtotal:</span>
+            <span>$${total.toFixed(2)}</span>
+          </div>
+          <div class="summary-row">
+            <span>Shipping:</span>
+            <span>Free</span>
+          </div>
+          <div class="summary-row total">
+            <span>Total:</span>
+            <span>$${total.toFixed(2)}</span>
+          </div>
+          <button id="checkoutBtn" class="btn-submit" style="width: 100%; margin-top: 16px;">
+            Proceed to Checkout
+          </button>
+        </div>
+      </div>`;
+    }
+
+    html += '</div>';
+    appDiv.innerHTML = html;
+
+    // Event listeners
+    document.getElementById('continueShoppingLink')?.addEventListener('click', (e) => {
+      e.preventDefault();
+      router.navigate('products');
+    });
+
+    document.querySelectorAll('.btn-remove').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        cart.removeProduct(parseInt(btn.dataset.index));
+        renderCartPage();
+      });
+    });
+
+    document.getElementById('checkoutBtn')?.addEventListener('click', () => {
+      router.navigate('checkout');
+    });
+  };
+
+  const renderCheckoutPage = async () => {
+    const cartItems = cart.getItems();
+    
+    if (cartItems.length === 0) {
+      showMessage('Your cart is empty', 'error');
+      setTimeout(() => router.navigate('products'), 1500);
+      return;
+    }
+
+    const total = cart.getTotal();
+
+    const html = `
+      <div class="container">
+        <h2>Checkout</h2>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 32px;">
+          <div>
+            <h3>Order Summary</h3>
+            <div class="cart-container">
+              <div class="cart-items">
+                ${cartItems.map((item) => `
+                  <div class="cart-item">
+                    <div class="cart-item-info">
+                      <div class="cart-item-name">${escapeHtml(item.name)}</div>
+                      <div class="cart-item-price">$${item.price.toFixed(2)}</div>
+                    </div>
+                    <div class="cart-item-total">$${item.price.toFixed(2)}</div>
+                  </div>
+                `).join('')}
+              </div>
+              <div class="cart-summary">
+                <div class="summary-row total">
+                  <span>Total:</span>
+                  <span>$${total.toFixed(2)}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div>
+            <form id="checkoutForm" class="checkout-form">
+              <h3>Shipping Address</h3>
+              <div class="form-group form-row full">
+                <label for="street">Street Address:</label>
+                <input type="text" id="street" name="street" required>
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="city">City:</label>
+                  <input type="text" id="city" name="city" required>
+                </div>
+                <div class="form-group">
+                  <label for="state">State:</label>
+                  <input type="text" id="state" name="state" required>
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="zipCode">Zip Code:</label>
+                  <input type="text" id="zipCode" name="zipCode" required>
+                </div>
+                <div class="form-group">
+                  <label for="country">Country:</label>
+                  <input type="text" id="country" name="country" required>
+                </div>
+              </div>
+              <button type="submit" class="btn-submit">Place Order</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    `;
+
+    appDiv.innerHTML = html;
+
+    document.getElementById('checkoutForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const shippingAddress = {
+        street: document.getElementById('street').value,
+        city: document.getElementById('city').value,
+        state: document.getElementById('state').value,
+        zipCode: document.getElementById('zipCode').value,
+        country: document.getElementById('country').value,
+      };
+
+      try {
+        const orderItems = cartItems.map((item) => ({
+          productId: item._id,
+          name: item.name,
+          price: item.price,
+          quantity: 1,
+        }));
+
+        await api.createOrder(orderItems, total, shippingAddress);
+        cart.clear();
+        showMessage('Order placed successfully!', 'success');
+        setTimeout(() => router.navigate('home'), 2000);
+      } catch (error) {
+        showMessage(error.message, 'error');
+      }
+    });
+  };
+
+  const renderOrdersPage = async () => {
+    appDiv.innerHTML = '<div class="loading-container"><div class="loading"></div></div>';
+
+    try {
+      const orders = await api.getOrders();
+
+      let html = '<div class="container"><h2>My Orders</h2>';
+
+      if (orders.length === 0) {
+        html += '<div class="empty-message">You haven\'t placed any orders yet.</div>';
+      } else {
+        html += '<div>';
+        orders.forEach((order) => {
+          html += `
+            <div class="cart-container" style="margin-bottom: var(--spacing);">
+              <div class="cart-items">
+                <div style="padding: var(--spacing); border-bottom: 1px solid var(--border-color);">
+                  <h3>Order #${order._id.substring(0, 8)}</h3>
+                  <p style="color: var(--text-light); font-size: 14px; margin-bottom: 8px;">
+                    Placed: ${new Date(order.createdAt).toLocaleDateString()}
+                  </p>
+                  <p style="color: var(--text-light); font-size: 14px;">
+                    Status: <span style="font-weight: 600; color: var(--primary-color);">${order.status}</span>
+                  </p>
+                </div>
+                ${order.items.map((item) => `
+                  <div class="cart-item">
+                    <div class="cart-item-info">
+                      <div class="cart-item-name">${escapeHtml(item.name)}</div>
+                      <div class="cart-item-price">$${item.price.toFixed(2)} x ${item.quantity}</div>
+                    </div>
+                    <div class="cart-item-total">$${(item.price * item.quantity).toFixed(2)}</div>
+                  </div>
+                `).join('')}
+              </div>
+              <div class="cart-summary">
+                <div class="summary-row total">
+                  <span>Total:</span>
+                  <span>$${order.totalAmount.toFixed(2)}</span>
+                </div>
+              </div>
+            </div>
+          `;
+        });
+        html += '</div>';
+      }
+
+      html += '</div>';
+      appDiv.innerHTML = html;
+    } catch (error) {
+      appDiv.innerHTML = `
+        <div class="container">
+          <div class="message error">Error loading orders: ${error.message}</div>
+        </div>
+      `;
+    }
+  };
+
+  const getProductEmoji = (category) => {
+    const emojis = {
+      'Electronics': '📱',
+      'Accessories': '🎧',
+      'Clothing': '👕',
+      'Home': '🏠',
+      'Books': '📚',
+    };
+    return emojis[category] || '📦';
+  };
+
+  const escapeHtml = (text) => {
+    const map = {
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#039;',
+    };
+    return text.replace(/[&<>"']/g, (m) => map[m]);
+  };
+
+  return {
+    navigate: (page, data = {}) => {
+      window.history.pushState({ page, data }, '', `/?page=${page}`);
+      renderPage(page, data);
+    },
+    renderPage,
+  };
+})();
+
+// Handle browser back/forward buttons
+window.addEventListener('popstate', (event) => {
+  if (event.state) {
+    router.renderPage(event.state.page, event.state.data);
+  } else {
+    router.renderPage('home');
+  }
+});

@@ -1,0 +1,51 @@
+// Main Application Module
+
+// Utility function to show messages
+const showMessage = (message, type = 'info') => {
+  const messageDiv = document.createElement('div');
+  messageDiv.className = `message ${type}`;
+  messageDiv.textContent = message;
+  
+  const app = document.getElementById('app');
+  if (app) {
+    app.insertBefore(messageDiv, app.firstChild);
+    setTimeout(() => messageDiv.remove(), 3000);
+  }
+};
+
+// App initialization
+document.addEventListener('DOMContentLoaded', async () => {
+  // Initialize all modules
+  await auth.init();
+  cart.init();
+
+  // Parse URL for initial page
+  const params = new URLSearchParams(window.location.search);
+  const page = params.get('page') || 'home';
+  const productId = params.get('productId');
+
+  if (page === 'product-details' && productId) {
+    router.renderPage('product-details', { productId });
+  } else {
+    router.renderPage(page);
+  }
+
+  // Update navigation when account link is clicked
+  const accountLink = document.getElementById('accountLink');
+  if (accountLink) {
+    accountLink.addEventListener('click', (e) => {
+      e.preventDefault();
+      if (auth.isLoggedIn()) {
+        auth.logout();
+      } else {
+        router.navigate('login');
+      }
+    });
+  }
+
+  // Update cart/account navigation whenever they are rendered
+  setInterval(() => {
+    auth.updateNavigation();
+    cart.updateCartCount();
+  }, 500);
+});
